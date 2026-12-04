@@ -94,6 +94,25 @@ export function createLogbook() {
     return out.join('\n');
   }
 
+  // Entries of one kind, in the order they happened.
+  function filterByKind(kind) {
+    const out = [];
+    for (const e of entries) if (e.kind === kind) out.push(e);
+    return out;
+  }
+
+  // How many entries happened at or after a game-clock moment.
+  function countSince(clock) {
+    let n = 0;
+    for (const e of entries) if (e.clock >= clock) n += 1;
+    return n;
+  }
+
+  // The whole book as JSON, for the dossier or for a later tool to read.
+  function toJson() {
+    return JSON.stringify({ entries: entries.slice(), total: entries.length }, null, 2);
+  }
+
   function summary() {
     return {
       surveys: countOf(LOG_SURVEY),
@@ -113,6 +132,6 @@ export function createLogbook() {
   return {
     record, survey, salvage, anomaly, dock, flare, end,
     list, recent, countOf, firstAt, lastAt, creditsFromSurveys, summary, clear,
-    earliest, latest, toText,
+    earliest, latest, toText, filterByKind, countSince, toJson,
   };
 }

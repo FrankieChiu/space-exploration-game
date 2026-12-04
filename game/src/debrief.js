@@ -63,11 +63,20 @@ export function planetBreakdown(state) {
   return out;
 }
 
+// One line of crew commentary per grade, for the debrief text.
+export function gradeBlurb(grade) {
+  if (grade === GRADE_S) return 'Flawless run — the finest survey Haven Station has ever logged.';
+  if (grade === GRADE_A) return 'Excellent run — every world mapped, ship home in one piece.';
+  if (grade === GRADE_B) return 'Solid run — most of the system mapped, room to do better.';
+  return 'Rough run — the drift was kinder than the survey was thorough.';
+}
+
 export function debriefLines(state, book, elapsed) {
   const g = gradeRun(state, book);
   const rows = creditsBreakdown(state, book);
   const lines = [];
   lines.push(`GRADE ${g.grade} — ${g.score} pts`);
+  lines.push(gradeBlurb(g.grade));
   lines.push(`Time ${formatTime(elapsed)} · Hull ${Math.round(state.ship.hull)}% · Fuel ${Math.round(state.ship.fuel)}%`);
   lines.push(`Sites surveyed ${g.surveys} · Salvage ${g.salvages} · Anomalies ${g.anomalies} · Relics ${state.resources.relic}/3`);
   for (const r of rows) lines.push(`${r.label}: ${r.amount} cr`);
@@ -83,6 +92,7 @@ export function debriefPanelLines(state, book, elapsed) {
   const g = gradeRun(state, book);
   const lines = [];
   lines.push(`GRADE ${g.grade} — ${g.score} pts`);
+  lines.push(gradeBlurb(g.grade));
   lines.push(`Time ${formatTime(elapsed)} · Hull ${Math.round(state.ship.hull)}% · Fuel ${Math.round(state.ship.fuel)}%`);
   lines.push(`Sites ${g.surveys}/5 · Salvage ${g.salvages} · Anomalies ${g.anomalies} · Relics ${state.resources.relic}/3`);
   for (const p of planetBreakdown(state)) lines.push(p);
