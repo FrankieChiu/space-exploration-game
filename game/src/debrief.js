@@ -63,6 +63,17 @@ export function planetBreakdown(state) {
   return out;
 }
 
+// The score a run needs for each grade, in one place so the panel and
+// the text agree with each other.
+export function gradeThresholds() {
+  return [
+    { grade: GRADE_S, min: 130 },
+    { grade: GRADE_A, min: 100 },
+    { grade: GRADE_B, min: 70 },
+    { grade: GRADE_C, min: 0 },
+  ];
+}
+
 // One line of crew commentary per grade, for the debrief text.
 export function gradeBlurb(grade) {
   if (grade === GRADE_S) return 'Flawless run — the finest survey Haven Station has ever logged.';

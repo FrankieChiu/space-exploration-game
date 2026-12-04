@@ -108,6 +108,25 @@ export function createLogbook() {
     return n;
   }
 
+  // The kinds that appear in the book, in first-seen order.
+  function kinds() {
+    const seenKinds = [];
+    for (const e of entries) {
+      if (!seenKinds.includes(e.kind)) seenKinds.push(e.kind);
+    }
+    return seenKinds;
+  }
+
+  // Entries grouped by kind, for a debrief that wants one section per find.
+  function timeline() {
+    const groups = {};
+    for (const e of entries) {
+      if (!groups[e.kind]) groups[e.kind] = [];
+      groups[e.kind].push(e);
+    }
+    return groups;
+  }
+
   // The whole book as JSON, for the dossier or for a later tool to read.
   function toJson() {
     return JSON.stringify({ entries: entries.slice(), total: entries.length }, null, 2);
@@ -132,6 +151,6 @@ export function createLogbook() {
   return {
     record, survey, salvage, anomaly, dock, flare, end,
     list, recent, countOf, firstAt, lastAt, creditsFromSurveys, summary, clear,
-    earliest, latest, toText, filterByKind, countSince, toJson,
+    earliest, latest, toText, filterByKind, countSince, toJson, kinds, timeline,
   };
 }
