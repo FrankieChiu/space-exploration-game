@@ -10,11 +10,12 @@
 // reorganised around named helpers, the click-to-target code is split out,
 // and the event fan-out is table-driven, while the screens, the staging and
 // every announcement stay exactly as they were.
-import { BEST_KEY, STEP } from './config.js';
+import { BEST_KEY, MAP, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_ANOMALY, EVENT_DOCK, EVENT_FLARE, EVENT_HIT, EVENT_OVER, EVENT_SALVAGE, EVENT_SCAN, EVENT_SCOOP, EVENT_WIN } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_TARGET, createInput } from './input.js';
 import { createAudio } from './audio.js';
+import { createEffects } from './effects.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render.js';
 import { stageShot } from './shots.js';
 
@@ -30,6 +31,7 @@ const status = document.getElementById('status');
 const world = createWorld(createRandom(seed));
 const renderer = createRenderer(canvas);
 const audio = createAudio();
+const effects = createEffects();
 
 function readBest() {
   try { return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0; }
@@ -58,9 +60,13 @@ function playEventSounds(events) {
 
 function runShot(name) {
   const scene = stageShot(name, world);
+  // One deterministic feed of the staged state, so the shot's particles are
+  // the same every time the scene is painted.
+  effects.clear();
+  effects.sync(world.state, STEP, MAP.starX, MAP.starY);
   let painted = 0;
   function paint() {
-    renderer.draw(world.state, scene.screen, scene.best, world.cargoValue(), false);
+    renderer.draw(world.state, scene.screen, scene.best, world.cargoValue(), false, effects);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else {
@@ -179,10 +185,14 @@ function runGame() {
     if (screen === SCREEN_TITLE) {
       // The title screen drifts over a live system.
       world.step(STEP, { turn: 0, thrust: false, brake: false, scan: false });
+      effects.sync(world.state, STEP, MAP.starX, MAP.starY);
       return;
     }
     const events = world.step(STEP, input.control());
     playEventSounds(events);
+    if (events & EVENT_HIT) effects.debrisAt(world.state.ship.x, world.state.ship.y);
+    if (events & EVENT_DOCK) effects.ringAt(world.state.ship.x, world.state.ship.y, '#8fb8ff');
+    effects.sync(world.state, STEP, MAP.starX, MAP.starY);
     if (events & EVENT_WIN) { audio.win(); endGame(true); }
     else if (events & EVENT_OVER) endGame(false);
   }
@@ -200,7 +210,7 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    renderer.draw(world.state, screen, best, world.cargoValue(), audio.isMuted());
+    renderer.draw(world.state, screen, best, world.cargoValue(), audio.isMuted(), effects);
   }
 
   document.addEventListener('visibilitychange', () => {

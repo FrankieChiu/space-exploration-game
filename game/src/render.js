@@ -10,6 +10,8 @@
 // The screens, HUD figures and labels stay the same, so the staged shots
 // still read the same numbers.
 import { ANOMALY, COMET, DERELICT, FIELD, FONT, MAP, PALETTE, RESOURCES, SHIP, STATION, TRAIL, TWINKLE } from './config.js';
+// The particle system is drawn in world space, right after the ship, so its
+// motes and sparks sit in the same view as the things that made them.
 import { clamp, createRandom, dist, formatTime } from './random.js';
 
 export const SCREEN_TITLE = 'title';
@@ -553,7 +555,7 @@ export function createRenderer(canvas) {
     putText(`${d} m`, cx, cy - 20, 13, PALETTE.gold, 'center', true);
   }
 
-  function paintField(state) {
+  function paintField(state, effects) {
     const cam = camFor(state);
     paintBackdrop();
     paintNebulae(cam, state.elapsed);
@@ -580,6 +582,7 @@ export function createRenderer(canvas) {
     paintAsteroids(state);
     paintWaypoint(state);
     paintShip(state);
+    if (effects) effects.draw(ctx);
     ctx.restore();
     paintNavArrow(state, cam);
     return cam;
@@ -712,12 +715,12 @@ export function createRenderer(canvas) {
     putText(prompt, FIELD.width / 2, y + height - 30, 20, accent, 'center', true);
   }
 
-  function draw(state, screen, best, cargo, muted) {
+  function draw(state, screen, best, cargo, muted, effects = null) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = PALETTE.backdrop;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
-    paintField(state);
+    paintField(state, effects);
     paintHud(state, cargo);
     if (muted) putText('🔇 sound off (M)', FIELD.width - 16, FIELD.height - 44, 13, PALETTE.muted, 'right');
     if (screen === SCREEN_TITLE) {
