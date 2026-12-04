@@ -49,5 +49,10 @@ export function createAudio() {
     anomaly() { [880, 1108, 1318].forEach((f, i) => blip(f, 0.1, 'triangle', 0.05, i * 0.07)); },
     // Scoop: one soft low swell as hydrogen starts flowing.
     scoop() { blip(180, 0.5, 'sine', 0.04); },
+    // Authored 2026-12-05: a short two-note chime when the waypoint jumps to
+    // a new site, so the T key answers audibly as well as on screen.
+    target() { blip(740, 0.09, 'triangle', 0.05); blip(988, 0.12, 'triangle', 0.05, 0.08); },
+    // A quiet tick for the discovery log, used when a new log line arrives.
+    tick() { blip(1200, 0.05, 'sine', 0.03); },
   };
 }

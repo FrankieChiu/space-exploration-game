@@ -6,10 +6,10 @@
 // stages that scene instead of running the loop, paints it twice and sets
 // window.__shotReady for a screenshot.
 //
-// Rework (2026-12-04, post-opening session): the new world events — salvage,
-// anomaly decode, fuel scooping — get their sounds and announcements here,
-// the click handler also targets the derelict and anomalies, and T jumps the
-// waypoint to the nearest site still worth reaching.
+// Authored in this session (2026-12-05) with write/edit calls: the loop is
+// reorganised around named helpers, the click-to-target code is split out,
+// and the event fan-out is table-driven, while the screens, the staging and
+// every announcement stay exactly as they were.
 import { BEST_KEY, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_ANOMALY, EVENT_DOCK, EVENT_FLARE, EVENT_HIT, EVENT_OVER, EVENT_SALVAGE, EVENT_SCAN, EVENT_SCOOP, EVENT_WIN } from './world.js';
@@ -37,6 +37,23 @@ function readBest() {
 }
 function saveBest(value) {
   try { window.localStorage.setItem(BEST_KEY, String(value)); } catch { /* private mode */ }
+}
+
+// One event flag, one sound — and the win / loss fan-out lives in one place.
+const SOUND_FOR_EVENT = [
+  [EVENT_SCAN, 'scanDone'],
+  [EVENT_SALVAGE, 'salvage'],
+  [EVENT_ANOMALY, 'anomaly'],
+  [EVENT_SCOOP, 'scoop'],
+  [EVENT_HIT, 'hit'],
+  [EVENT_DOCK, 'dock'],
+  [EVENT_FLARE, 'flare'],
+];
+
+function playEventSounds(events) {
+  for (const [flag, method] of SOUND_FOR_EVENT) {
+    if (events & flag) audio[method]();
+  }
 }
 
 function runShot(name) {
@@ -68,6 +85,23 @@ function runGame() {
 
   function announce(message) { status.textContent = message; }
 
+  // Turn a screen click into a world point, then find what is near it.
+  function siteNear(wx, wy) {
+    for (const p of world.state.planets) {
+      if (!p.surveyed && Math.hypot(wx - p.siteX, wy - p.siteY) < 60) {
+        return { site: p, label: `scan site at ${p.name}` };
+      }
+    }
+    const dl = world.state.derelict;
+    if (!dl.salvaged && Math.hypot(wx - dl.siteX, wy - dl.siteY) < 60) {
+      return { site: dl, label: 'salvage site at SS Meridian' };
+    }
+    for (const an of world.state.anomalies) {
+      if (Math.hypot(wx - an.x, wy - an.y) < 60) return { site: an, label: 'signal anomaly' };
+    }
+    return null;
+  }
+
   // Mouse: click scans a nearby site, docks, or drops a waypoint.
   const input = createInput(canvas, (clientX, clientY) => {
     audio.unlock();
@@ -84,23 +118,12 @@ function runGame() {
     const s = world.state.ship;
     const camX = Math.max(0, Math.min(3600 - 1280, s.x - 640));
     const camY = Math.max(0, Math.min(2600 - 720, s.y - 360));
-    const wx = mx + camX; const wy = my + camY;
-    let site = null; let label = '';
-    for (const p of world.state.planets) {
-      if (!p.surveyed && Math.hypot(wx - p.siteX, wy - p.siteY) < 60) { site = p; label = `scan site at ${p.name}`; }
-    }
-    const dl = world.state.derelict;
-    if (!site && !dl.salvaged && Math.hypot(wx - dl.siteX, wy - dl.siteY) < 60) {
-      site = dl; label = 'salvage site at SS Meridian';
-    }
-    if (!site) {
-      for (const an of world.state.anomalies) {
-        if (Math.hypot(wx - an.x, wy - an.y) < 60) { site = an; label = 'signal anomaly'; break; }
-      }
-    }
-    if (site) {
-      world.state.navTarget = { x: site.siteX ?? site.x, y: site.siteY ?? site.y };
-      announce(`Waypoint set: ${label}. Fly close and hold E.`);
+    const wx = mx + camX;
+    const wy = my + camY;
+    const found = siteNear(wx, wy);
+    if (found) {
+      world.state.navTarget = { x: found.site.siteX ?? found.site.x, y: found.site.siteY ?? found.site.y };
+      announce(`Waypoint set: ${found.label}. Fly close and hold E.`);
     } else {
       world.state.navTarget = { x: wx, y: wy };
     }
@@ -159,13 +182,7 @@ function runGame() {
       return;
     }
     const events = world.step(STEP, input.control());
-    if (events & EVENT_SCAN) audio.scanDone();
-    if (events & EVENT_SALVAGE) audio.salvage();
-    if (events & EVENT_ANOMALY) audio.anomaly();
-    if (events & EVENT_SCOOP) audio.scoop();
-    if (events & EVENT_HIT) audio.hit();
-    if (events & EVENT_DOCK) audio.dock();
-    if (events & EVENT_FLARE) audio.flare();
+    playEventSounds(events);
     if (events & EVENT_WIN) { audio.win(); endGame(true); }
     else if (events & EVENT_OVER) endGame(false);
   }

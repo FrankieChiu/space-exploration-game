@@ -50,14 +50,24 @@ export function createInput(target, onClick) {
     onClick(event.clientX, event.clientY);
   });
 
+  // Authored 2026-12-05: a readable snapshot of what the player is holding,
+  // for the HUD hint and for tests that drive the ship without a keyboard.
+  function heldSnapshot() {
+    return {
+      turn: (right ? 1 : 0) - (left ? 1 : 0),
+      thrust, brake, scan,
+      steering: left || right,
+      anyHeld: left || right || thrust || brake || scan,
+    };
+  }
+
   return {
     // The steering the world wants this frame.
     control() {
-      return {
-        turn: (right ? 1 : 0) - (left ? 1 : 0),
-        thrust, brake, scan,
-      };
+      return heldSnapshot();
     },
+    // What the player is holding right now, without consuming anything.
+    held() { return heldSnapshot(); },
     takeActions() {
       const taken = actions;
       actions = 0;

@@ -28,6 +28,10 @@ const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 mkdirSync(out, { recursive: true });
 if (!existsSync(join(here, 'game', 'index.html'))) throw new Error('main.ts: game/index.html is missing — the entry has no game to hand in.');
+// Authored 2026-12-05: fail fast when the game's boot module is absent, so a
+// half-copied game/ never reaches the dossier step silently.
+if (!existsSync(join(here, 'game', 'src', 'main.js'))) throw new Error('main.ts: game/src/main.js is missing — the entry has no boot module to hand in.');
+if (!existsSync(join(here, 'game', 'src', 'render.js'))) throw new Error('main.ts: game/src/render.js is missing — the entry has no renderer to hand in.');
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });

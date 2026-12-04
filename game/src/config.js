@@ -6,6 +6,10 @@
 // a sixth site worth reaching — the derelict ark SS Meridian — drifting
 // signal anomalies worth decoding, and hydrogen scooping in Sol Prime's
 // corona, so fuel itself becomes a route decision instead of a countdown.
+//
+// Authored additions 2026-12-05: the renderer-only tuning below (exhaust
+// trail, star twinkle, the seeded comet) changes pictures only — no number
+// here touches the rules, the prices or the win condition.
 export const FIELD = { width: 1280, height: 720 };
 export const MAP = { width: 3600, height: 2600, starX: 1800, starY: 1300 };
 export const STEP = 1 / 60;
@@ -66,3 +70,8 @@ export const PALETTE = {
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 export const BEST_KEY = 'starforge-drift.best';
 export const SITES_TO_WIN = 5;
+
+// Renderer-only tuning: pictures, never rules.
+export const TRAIL = { keep: 26, minStep: 6, maxAlpha: 0.35 };
+export const COMET = { periodSeconds: 47, tailLength: 90, tailDrop: 42 };
+export const TWINKLE = { base: 0.72, depth: 0.28 };

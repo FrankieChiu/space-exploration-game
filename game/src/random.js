@@ -29,3 +29,8 @@ export function formatTime(seconds) {
 export function randRange(rng, lo, hi) { return lo + rng() * (hi - lo); }
 export function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
 export function lerp(a, b, t) { return a + (b - a) * t; }
+// Easing helpers the renderer uses for fades and pulses: smoothstep for a
+// soft in-out, and a triangle wave that rises and falls once per period.
+export function smoothstep(t) { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }
+export function triangleWave(phase) { const x = phase - Math.floor(phase); return x < 0.5 ? x * 2 : 2 - x * 2; }
+export function easeOutCubic(t) { const x = clamp(t, 0, 1); return 1 - (1 - x) * (1 - x) * (1 - x); }
