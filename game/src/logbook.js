@@ -117,6 +117,16 @@ export function createLogbook() {
     return seenKinds;
   }
 
+  // Entries of one kind at or after a game-clock moment, for a debrief
+  // that wants only what happened late in the run.
+  function entriesAfter(kind, clock) {
+    const out = [];
+    for (const e of entries) {
+      if (e.kind === kind && e.clock >= clock) out.push(e);
+    }
+    return out;
+  }
+
   // Entries grouped by kind, for a debrief that wants one section per find.
   function timeline() {
     const groups = {};
@@ -152,5 +162,6 @@ export function createLogbook() {
     record, survey, salvage, anomaly, dock, flare, end,
     list, recent, countOf, firstAt, lastAt, creditsFromSurveys, summary, clear,
     earliest, latest, toText, filterByKind, countSince, toJson, kinds, timeline,
+    entriesAfter,
   };
 }

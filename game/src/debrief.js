@@ -74,6 +74,25 @@ export function gradeThresholds() {
   ];
 }
 
+// The score broken down by category, so the debrief can show where the
+// points came from instead of only the total.
+export function scoreBreakdown(state, book) {
+  const s = book.summary();
+  const parts = [
+    { label: 'Surveys', points: s.surveys * 20, detail: `${s.surveys} worlds mapped` },
+    { label: 'Salvage', points: s.salvages * 15, detail: `${s.salvages} derelict worked` },
+    { label: 'Anomalies', points: s.anomalies * 10, detail: `${s.anomalies} signals decoded` },
+    { label: 'Relics', points: state.resources.relic * 10, detail: `${state.resources.relic} of 3 aboard` },
+  ];
+  if (state.ship.hull >= 80) parts.push({ label: 'Ship care', points: 10, detail: 'hull above 80%' });
+  else if (state.ship.hull >= 50) parts.push({ label: 'Ship care', points: 5, detail: 'hull above 50%' });
+  if (state.ship.fuel >= 40) parts.push({ label: 'Fuel reserve', points: 5, detail: 'fuel above 40%' });
+  if (state.won) parts.push({ label: 'Safe return', points: 15, detail: 'docked at Haven' });
+  let total = 0;
+  for (const p of parts) total += p.points;
+  return { parts, total };
+}
+
 // One line of crew commentary per grade, for the debrief text.
 export function gradeBlurb(grade) {
   if (grade === GRADE_S) return 'Flawless run — the finest survey Haven Station has ever logged.';
