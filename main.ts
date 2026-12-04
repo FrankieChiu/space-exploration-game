@@ -33,6 +33,8 @@ if (!existsSync(join(here, 'game', 'index.html'))) throw new Error('main.ts: gam
 if (!existsSync(join(here, 'game', 'src', 'main.js'))) throw new Error('main.ts: game/src/main.js is missing — the entry has no boot module to hand in.');
 if (!existsSync(join(here, 'game', 'src', 'render.js'))) throw new Error('main.ts: game/src/render.js is missing — the entry has no renderer to hand in.');
 if (!existsSync(join(here, 'game', 'src', 'effects.js'))) throw new Error('main.ts: game/src/effects.js is missing — the entry has no particle effects to hand in.');
+if (!existsSync(join(here, 'game', 'src', 'logbook.js'))) throw new Error('main.ts: game/src/logbook.js is missing — the entry has no discovery logbook to hand in.');
+if (!existsSync(join(here, 'game', 'src', 'debrief.js'))) throw new Error('main.ts: game/src/debrief.js is missing — the entry has no mission debrief to hand in.');
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });

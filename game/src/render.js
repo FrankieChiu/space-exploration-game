@@ -10,6 +10,7 @@
 // The screens, HUD figures and labels stay the same, so the staged shots
 // still read the same numbers.
 import { ANOMALY, COMET, DERELICT, FIELD, FONT, MAP, PALETTE, RESOURCES, SHIP, STATION, TRAIL, TWINKLE } from './config.js';
+import { paintDebrief } from './debrief.js';
 // The particle system is drawn in world space, right after the ship, so its
 // motes and sparks sit in the same view as the things that made them.
 import { clamp, createRandom, dist, formatTime } from './random.js';
@@ -715,7 +716,7 @@ export function createRenderer(canvas) {
     putText(prompt, FIELD.width / 2, y + height - 30, 20, accent, 'center', true);
   }
 
-  function draw(state, screen, best, cargo, muted, effects = null) {
+  function draw(state, screen, best, cargo, muted, effects = null, book = null) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = PALETTE.backdrop;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -737,12 +738,14 @@ export function createRenderer(canvas) {
         { text: `Surveyed ${state.surveyed}/5 worlds · Cargo ${cargo} cr · Best ${best} cr`, size: 19, color: PALETTE.text },
         { text: 'The drift claims another surveyor.', size: 18 },
       ], 'Press Space or click to fly again', PALETTE.danger);
+      if (book) paintDebrief(ctx, state, book, state.elapsed);
     } else if (screen === SCREEN_WIN) {
       paintPanel('SURVEY COMPLETE', [
         { text: `All 5 worlds surveyed · Cargo ${cargo} cr · Best ${best} cr`, size: 20, color: PALETTE.text, bold: true },
         { text: `He-3 ${state.resources.he3} · Ti ${state.resources.ti} · Xeno ${state.resources.xeno} · Relic ${state.resources.relic} · Credits ${state.resources.credits} cr`, size: 18, color: PALETTE.gold },
         { text: state.salvaged ? 'Relic tech from SS Meridian rides home with you.' : 'Haven Station logs the finest survey in years.', size: 18 },
       ], 'Press Space or click to fly again');
+      if (book) paintDebrief(ctx, state, book, state.elapsed);
     }
   }
 

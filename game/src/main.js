@@ -10,12 +10,13 @@
 // reorganised around named helpers, the click-to-target code is split out,
 // and the event fan-out is table-driven, while the screens, the staging and
 // every announcement stay exactly as they were.
-import { BEST_KEY, MAP, STEP } from './config.js';
+import { BEST_KEY, MAP, RESOURCES, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_ANOMALY, EVENT_DOCK, EVENT_FLARE, EVENT_HIT, EVENT_OVER, EVENT_SALVAGE, EVENT_SCAN, EVENT_SCOOP, EVENT_WIN } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_TARGET, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createEffects } from './effects.js';
+import { createLogbook } from './logbook.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render.js';
 import { stageShot } from './shots.js';
 
@@ -32,6 +33,9 @@ const world = createWorld(createRandom(seed));
 const renderer = createRenderer(canvas);
 const audio = createAudio();
 const effects = createEffects();
+const logbook = createLogbook();
+// Last seen counts, so the logbook only records a find once, when it happens.
+const seen = { surveyed: 0, salvaged: 0, anomalies: 0, docked: false, flare: 'calm' };
 
 function readBest() {
   try { return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0; }
@@ -139,6 +143,9 @@ function runGame() {
     world.reset(seed);
     accumulator = 0;
     screen = SCREEN_PLAY;
+    logbook.clear();
+    seen.surveyed = 0; seen.salvaged = 0; seen.anomalies = 0;
+    seen.docked = false; seen.flare = 'calm';
     announce('Playing. Survey all 5 worlds, salvage the derelict, then dock at Haven Station.');
   }
 
@@ -146,6 +153,7 @@ function runGame() {
     screen = won ? SCREEN_WIN : SCREEN_OVER;
     const cargo = world.cargoValue();
     if (cargo > best) { best = cargo; saveBest(best); }
+    logbook.end(won, world.state.elapsed);
     announce(won ? `Survey complete. Cargo ${cargo} credits.` : `Ship lost. Cargo ${cargo} credits. Best ${best}.`);
   }
 
@@ -193,8 +201,39 @@ function runGame() {
     if (events & EVENT_HIT) effects.debrisAt(world.state.ship.x, world.state.ship.y);
     if (events & EVENT_DOCK) effects.ringAt(world.state.ship.x, world.state.ship.y, '#8fb8ff');
     effects.sync(world.state, STEP, MAP.starX, MAP.starY);
+    trackFinds(world.state);
     if (events & EVENT_WIN) { audio.win(); endGame(true); }
     else if (events & EVENT_OVER) endGame(false);
+  }
+
+  // Compare the world state against what the logbook already knows and
+  // record each new find once, with the game clock at the moment it happened.
+  function trackFinds(state) {
+    if (state.surveyed > seen.surveyed) {
+      seen.surveyed = state.surveyed;
+      const site = state.planets.find((p) => p.surveyed && !p.logged);
+      if (site) {
+        site.logged = true;
+        const paid = site.amount * RESOURCES[site.kind].price;
+        logbook.survey(site.name, paid, state.elapsed);
+      } else logbook.survey(`World ${state.surveyed}`, 0, state.elapsed);
+    }
+    if (state.salvaged > seen.salvaged) {
+      seen.salvaged = state.salvaged;
+      logbook.salvage(state.resources.relic, state.elapsed);
+    }
+    if (state.anomaliesScanned > seen.anomalies) {
+      seen.anomalies = state.anomaliesScanned;
+      logbook.anomaly(state.anomaliesScanned, state.elapsed);
+    }
+    if (state.ship.docked && !seen.docked) {
+      seen.docked = true;
+      logbook.dock('Haven Station', state.elapsed);
+    } else if (!state.ship.docked) seen.docked = false;
+    if (state.flare === 'warning' && seen.flare !== 'warning') {
+      seen.flare = 'warning';
+      logbook.flare(state.elapsed);
+    } else if (state.flare === 'calm') seen.flare = 'calm';
   }
 
   function frame(now) {
@@ -210,7 +249,7 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    renderer.draw(world.state, screen, best, world.cargoValue(), audio.isMuted(), effects);
+    renderer.draw(world.state, screen, best, world.cargoValue(), audio.isMuted(), effects, logbook);
   }
 
   document.addEventListener('visibilitychange', () => {
