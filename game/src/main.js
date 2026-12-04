@@ -1,0 +1,198 @@
+// Boot and the one loop: input is read every frame, the world advances in
+// fixed 1/60 s steps, and the renderer paints what is there. The game moves
+// between five screens: title, play, paused, game over and survey complete.
+//
+// ?seed=N fixes the star system. ?shot=start|play|anomaly|end (with &seed=N)
+// stages that scene instead of running the loop, paints it twice and sets
+// window.__shotReady for a screenshot.
+//
+// Rework (2026-12-04, post-opening session): the new world events — salvage,
+// anomaly decode, fuel scooping — get their sounds and announcements here,
+// the click handler also targets the derelict and anomalies, and T jumps the
+// waypoint to the nearest site still worth reaching.
+import { BEST_KEY, STEP } from './config.js';
+import { createRandom } from './random.js';
+import { createWorld, EVENT_ANOMALY, EVENT_DOCK, EVENT_FLARE, EVENT_HIT, EVENT_OVER, EVENT_SALVAGE, EVENT_SCAN, EVENT_SCOOP, EVENT_WIN } from './world.js';
+import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_TARGET, createInput } from './input.js';
+import { createAudio } from './audio.js';
+import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render.js';
+import { stageShot } from './shots.js';
+
+const MAX_FRAME = 0.25;
+
+const params = new URLSearchParams(window.location.search);
+const shot = params.get('shot');
+const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
+const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+
+const canvas = document.getElementById('game');
+const status = document.getElementById('status');
+const world = createWorld(createRandom(seed));
+const renderer = createRenderer(canvas);
+const audio = createAudio();
+
+function readBest() {
+  try { return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0; }
+  catch { return 0; }
+}
+function saveBest(value) {
+  try { window.localStorage.setItem(BEST_KEY, String(value)); } catch { /* private mode */ }
+}
+
+function runShot(name) {
+  const scene = stageShot(name, world);
+  let painted = 0;
+  function paint() {
+    renderer.draw(world.state, scene.screen, scene.best, world.cargoValue(), false);
+    painted += 1;
+    if (painted < 2) requestAnimationFrame(paint);
+    else {
+      window.__shotReady = true;
+      window.__shotInfo = {
+        screen: scene.screen, surveyed: world.state.surveyed,
+        cargo: world.cargoValue(), resources: world.state.resources,
+        hull: Math.round(world.state.ship.hull), fuel: Math.round(world.state.ship.fuel),
+        log: world.state.log.length, won: world.state.won, lost: world.state.lost,
+        salvaged: world.state.salvaged, anomalies: world.state.anomaliesScanned,
+      };
+    }
+  }
+  requestAnimationFrame(paint);
+}
+
+function runGame() {
+  let screen = SCREEN_TITLE;
+  let best = readBest();
+  let accumulator = 0;
+  let last = performance.now();
+
+  function announce(message) { status.textContent = message; }
+
+  // Mouse: click scans a nearby site, docks, or drops a waypoint.
+  const input = createInput(canvas, (clientX, clientY) => {
+    audio.unlock();
+    if (screen === SCREEN_TITLE || screen === SCREEN_OVER || screen === SCREEN_WIN) {
+      startGame();
+      return;
+    }
+    if (screen !== SCREEN_PLAY) return;
+    const rect = canvas.getBoundingClientRect();
+    const scale = 1280 / rect.width;
+    const mx = (clientX - rect.left) * scale;
+    const my = (clientY - rect.top) * scale;
+    // Convert screen point to world point via the camera.
+    const s = world.state.ship;
+    const camX = Math.max(0, Math.min(3600 - 1280, s.x - 640));
+    const camY = Math.max(0, Math.min(2600 - 720, s.y - 360));
+    const wx = mx + camX; const wy = my + camY;
+    let site = null; let label = '';
+    for (const p of world.state.planets) {
+      if (!p.surveyed && Math.hypot(wx - p.siteX, wy - p.siteY) < 60) { site = p; label = `scan site at ${p.name}`; }
+    }
+    const dl = world.state.derelict;
+    if (!site && !dl.salvaged && Math.hypot(wx - dl.siteX, wy - dl.siteY) < 60) {
+      site = dl; label = 'salvage site at SS Meridian';
+    }
+    if (!site) {
+      for (const an of world.state.anomalies) {
+        if (Math.hypot(wx - an.x, wy - an.y) < 60) { site = an; label = 'signal anomaly'; break; }
+      }
+    }
+    if (site) {
+      world.state.navTarget = { x: site.siteX ?? site.x, y: site.siteY ?? site.y };
+      announce(`Waypoint set: ${label}. Fly close and hold E.`);
+    } else {
+      world.state.navTarget = { x: wx, y: wy };
+    }
+  });
+
+  function startGame() {
+    world.reset(seed);
+    accumulator = 0;
+    screen = SCREEN_PLAY;
+    announce('Playing. Survey all 5 worlds, salvage the derelict, then dock at Haven Station.');
+  }
+
+  function endGame(won) {
+    screen = won ? SCREEN_WIN : SCREEN_OVER;
+    const cargo = world.cargoValue();
+    if (cargo > best) { best = cargo; saveBest(best); }
+    announce(won ? `Survey complete. Cargo ${cargo} credits.` : `Ship lost. Cargo ${cargo} credits. Best ${best}.`);
+  }
+
+  // T jumps the waypoint to the nearest site still worth reaching: the
+  // closest unsurveyed world, the derelict while it holds relic tech, or
+  // nothing once the system is worked out.
+  function targetNextSite() {
+    const site = world.nearestSite(Number.POSITIVE_INFINITY);
+    if (site) {
+      world.state.navTarget = { x: site.siteX, y: site.siteY };
+      announce(`Waypoint set: scan site at ${site.name}. Fly close and hold E.`);
+      return;
+    }
+    const dl = world.state.derelict;
+    if (!dl.salvaged) {
+      world.state.navTarget = { x: dl.siteX, y: dl.siteY };
+      announce('Waypoint set: salvage site at SS Meridian. Fly close and hold E.');
+      return;
+    }
+    world.state.navTarget = null;
+    announce('Every site is worked. Dock at Haven Station to finish.');
+  }
+
+  function handleActions() {
+    const actions = input.takeActions();
+    if (actions & ACTION_MUTE) {
+      const muted = audio.toggleMute();
+      announce(muted ? 'Sound off.' : 'Sound on.');
+    }
+    if (actions & ACTION_TARGET && screen === SCREEN_PLAY) targetNextSite();
+    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER || screen === SCREEN_WIN)) startGame();
+    else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) { screen = SCREEN_PAUSED; announce('Paused.'); }
+    else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) { screen = SCREEN_PLAY; announce('Playing.'); }
+  }
+
+  function step() {
+    if (screen === SCREEN_TITLE) {
+      // The title screen drifts over a live system.
+      world.step(STEP, { turn: 0, thrust: false, brake: false, scan: false });
+      return;
+    }
+    const events = world.step(STEP, input.control());
+    if (events & EVENT_SCAN) audio.scanDone();
+    if (events & EVENT_SALVAGE) audio.salvage();
+    if (events & EVENT_ANOMALY) audio.anomaly();
+    if (events & EVENT_SCOOP) audio.scoop();
+    if (events & EVENT_HIT) audio.hit();
+    if (events & EVENT_DOCK) audio.dock();
+    if (events & EVENT_FLARE) audio.flare();
+    if (events & EVENT_WIN) { audio.win(); endGame(true); }
+    else if (events & EVENT_OVER) endGame(false);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
+    last = now;
+    handleActions();
+    if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
+      while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
+        step();
+        accumulator -= STEP;
+      }
+    } else {
+      accumulator = 0;
+    }
+    renderer.draw(world.state, screen, best, world.cargoValue(), audio.isMuted());
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && screen === SCREEN_PLAY) { screen = SCREEN_PAUSED; announce('Paused.'); }
+  });
+
+  announce('Starforge Drift. Press Space or click to launch.');
+  requestAnimationFrame(frame);
+}
+
+if (shot) runShot(shot);
+else runGame();
