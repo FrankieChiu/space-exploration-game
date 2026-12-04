@@ -87,6 +87,27 @@ export function createEffects() {
     push(p);
   }
 
+  // A celebration burst for a win or a safe docking: one expanding ring
+  // and a fan of gold shards. Spawned once per event, never per frame.
+  function warpBurst(x, y) {
+    ringAt(x, y, '#ffd166');
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2 + rng() * 0.2;
+      const speed = 120 + rng() * 160;
+      const p = makeParticle(
+        x, y,
+        Math.cos(a) * speed, Math.sin(a) * speed,
+        0.7 + rng() * 0.4,
+        2 + rng() * 2.5,
+        i % 3 === 0 ? '#8fb8ff' : '#ffd166',
+        'shard',
+      );
+      p.spin = rng() * Math.PI * 2;
+      p.spinRate = (rng() - 0.5) * 10;
+      push(p);
+    }
+  }
+
   function debrisAt(x, y) {
     for (let i = 0; i < 10; i += 1) {
       const a = rng() * Math.PI * 2;
@@ -187,5 +208,5 @@ export function createEffects() {
 
   function clear() { pool.length = 0; }
 
-  return { sync, update, draw, count, clear, debrisAt, ringAt };
+  return { sync, update, draw, count, clear, debrisAt, ringAt, warpBurst };
 }

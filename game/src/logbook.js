@@ -81,6 +81,19 @@ export function createLogbook() {
     return total;
   }
 
+  function earliest() { return entries.length ? entries[0] : null; }
+
+  function latest() { return entries.length ? entries[entries.length - 1] : null; }
+
+  // Render the whole book as plain text, one line per entry, for the
+  // dossier or for a player who wants the run's story after the fact.
+  function toText() {
+    if (!entries.length) return 'Logbook empty — nothing found yet.';
+    const out = [`Starforge Drift — logbook, ${entries.length} entries`];
+    for (const e of entries) out.push(`[${e.at}] ${e.text}`);
+    return out.join('\n');
+  }
+
   function summary() {
     return {
       surveys: countOf(LOG_SURVEY),
@@ -100,5 +113,6 @@ export function createLogbook() {
   return {
     record, survey, salvage, anomaly, dock, flare, end,
     list, recent, countOf, firstAt, lastAt, creditsFromSurveys, summary, clear,
+    earliest, latest, toText,
   };
 }

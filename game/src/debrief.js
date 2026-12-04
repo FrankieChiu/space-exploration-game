@@ -7,7 +7,7 @@
 // Authored in this session (2026-12-05) with write/edit calls. The grade
 // depends only on the final state and the logbook, never on wall time, so
 // the same run always grades the same way.
-import { FIELD } from './config.js';
+import { DERELICT, FIELD } from './config.js';
 import { formatTime } from './random.js';
 
 const GRADE_S = 'S';
@@ -50,6 +50,19 @@ export function creditsBreakdown(state, book) {
   ];
 }
 
+// One line per world: surveyed or still out there, and what it paid.
+export function planetBreakdown(state) {
+  const out = [];
+  for (const p of state.planets) {
+    const mark = p.surveyed ? '✓' : '·';
+    const paid = p.surveyed ? `${p.amount} ${p.kind}` : 'unvisited';
+    out.push(`${mark} ${p.name} — ${paid}`);
+  }
+  const dl = state.derelict;
+  out.push(`${dl.salvaged ? '✓' : '·'} ${DERELICT.name} — ${dl.salvaged ? 'relic tech aboard' : 'still drifting'}`);
+  return out;
+}
+
 export function debriefLines(state, book, elapsed) {
   const g = gradeRun(state, book);
   const rows = creditsBreakdown(state, book);
@@ -58,20 +71,34 @@ export function debriefLines(state, book, elapsed) {
   lines.push(`Time ${formatTime(elapsed)} · Hull ${Math.round(state.ship.hull)}% · Fuel ${Math.round(state.ship.fuel)}%`);
   lines.push(`Sites surveyed ${g.surveys} · Salvage ${g.salvages} · Anomalies ${g.anomalies} · Relics ${state.resources.relic}/3`);
   for (const r of rows) lines.push(`${r.label}: ${r.amount} cr`);
+  for (const p of planetBreakdown(state)) lines.push(p);
   const s = book.summary();
   if (s.firstSurveyAt) lines.push(`First survey ${s.firstSurveyAt} · last ${s.lastSurveyAt}`);
   return lines;
 }
 
-// Paint the debrief as a centred panel. The caller passes the canvas
-// context already set to the view transform, so the panel is placed in
-// the 1280x720 logical field, not in device pixels.
+// Compact lines for the on-screen panel: grade, clock and hull, the site
+// count and one line per world. The full breakdown stays in debriefLines.
+export function debriefPanelLines(state, book, elapsed) {
+  const g = gradeRun(state, book);
+  const lines = [];
+  lines.push(`GRADE ${g.grade} — ${g.score} pts`);
+  lines.push(`Time ${formatTime(elapsed)} · Hull ${Math.round(state.ship.hull)}% · Fuel ${Math.round(state.ship.fuel)}%`);
+  lines.push(`Sites ${g.surveys}/5 · Salvage ${g.salvages} · Anomalies ${g.anomalies} · Relics ${state.resources.relic}/3`);
+  for (const p of planetBreakdown(state)) lines.push(p);
+  return lines;
+}
+
+// Paint the debrief as a narrow panel in the lower-left corner, clear of
+// the centred win / game-over panel. The caller passes the canvas context
+// already set to the view transform, so the panel is placed in the
+// 1280x720 logical field, not in device pixels.
 export function paintDebrief(ctx, state, book, elapsed) {
-  const lines = debriefLines(state, book, elapsed);
-  const panelW = 520;
-  const panelH = 44 + lines.length * 24;
-  const x = (FIELD.width - panelW) / 2;
-  const y = (FIELD.height - panelH) / 2 + 40;
+  const lines = debriefPanelLines(state, book, elapsed);
+  const panelW = 300;
+  const panelH = 40 + lines.length * 22;
+  const x = 16;
+  const y = FIELD.height - panelH - 16;
   ctx.save();
   ctx.fillStyle = 'rgba(8,12,20,0.88)';
   ctx.strokeStyle = 'rgba(140,170,220,0.55)';
@@ -81,13 +108,13 @@ export function paintDebrief(ctx, state, book, elapsed) {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffd166';
-  ctx.font = 'bold 22px "Segoe UI", system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(state.won ? 'MISSION DEBRIEF — SUCCESS' : 'MISSION DEBRIEF — SHIP LOST', FIELD.width / 2, y + 32);
-  ctx.font = '15px "Segoe UI", system-ui, sans-serif';
+  ctx.font = 'bold 17px "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(state.won ? 'DEBRIEF — SUCCESS' : 'DEBRIEF — SHIP LOST', x + 12, y + 26);
+  ctx.font = '14px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = '#dbe7f5';
   for (let i = 0; i < lines.length; i += 1) {
-    ctx.fillText(lines[i], FIELD.width / 2, y + 60 + i * 24);
+    ctx.fillText(lines[i], x + 12, y + 50 + i * 22);
   }
   ctx.restore();
 }

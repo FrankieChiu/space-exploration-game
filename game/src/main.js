@@ -202,7 +202,10 @@ function runGame() {
     if (events & EVENT_DOCK) effects.ringAt(world.state.ship.x, world.state.ship.y, '#8fb8ff');
     effects.sync(world.state, STEP, MAP.starX, MAP.starY);
     trackFinds(world.state);
-    if (events & EVENT_WIN) { audio.win(); endGame(true); }
+    if (events & EVENT_WIN) {
+      effects.warpBurst(world.state.ship.x, world.state.ship.y);
+      audio.win(); endGame(true);
+    }
     else if (events & EVENT_OVER) endGame(false);
   }
 
